@@ -1,0 +1,67 @@
+
+╔══════════════════════════════════════════════════════════════════╗
+║     POWER BI DATA SOURCE RECONNECTION GUIDE                     ║
+╚══════════════════════════════════════════════════════════════════╝
+
+Your CSV files are located at:
+  • d:\zomato-dashboard\Zomato  Order Data.xlsx - Customer.csv
+  • d:\zomato-dashboard\Zomato  Order Data.xlsx - Orders.csv
+  • d:\zomato-dashboard\Zomato  Order Data.xlsx - Restaurants.csv
+
+─────────────────────────────────────────────────────────────────
+METHOD 1 — Data Source Settings (easiest, 2 minutes)
+─────────────────────────────────────────────────────────────────
+1. Open  Zomato_dashboard.pbix  in Power BI Desktop
+2. Click  Home → Transform Data → Data Source Settings
+3. You'll see the three CSV sources listed
+4. For each one: click it → "Change Source…" → browse to the
+   matching CSV file above → OK
+5. Click  "Refresh"  — all visuals will update
+
+─────────────────────────────────────────────────────────────────
+METHOD 2 — Power Query Editor (if Method 1 shows errors)
+─────────────────────────────────────────────────────────────────
+1. Open Power BI Desktop → Home → Transform Data
+2. In the left panel you'll see three queries:
+     • Zomato  Order Data xlsx - Customer
+     • Zomato  Order Data xlsx - Orders
+     • Zomato  Order Data xlsx - Restaurants
+3. Click each query → click "Advanced Editor" (top ribbon)
+4. Replace the entire M script with the contents from:
+     PowerQuery_M_Scripts\Customer.m
+     PowerQuery_M_Scripts\Orders.m
+     PowerQuery_M_Scripts\Restaurants.m
+5. Click  Done → Close & Apply
+
+─────────────────────────────────────────────────────────────────
+METHOD 3 — .pbids shortcut (opens data browser)
+─────────────────────────────────────────────────────────────────
+1. Double-click  Zomato_sources.pbids
+   (Power BI Desktop opens with the sources pre-configured)
+2. Map the three tables to the existing query names
+3. Close & Apply → Refresh
+
+─────────────────────────────────────────────────────────────────
+TABLE SCHEMAS REFERENCE
+─────────────────────────────────────────────────────────────────
+Customer (4,999 rows):
+  Customer_id | Customer_name | City | Signup_Time | Acquisition_channel
+
+Orders (50,000 rows):
+  order_id | customer_id | restaurant_id | order_timestamp |
+  order_amount | discount_amount | delivery_fee | payment_mode | order_status
+
+Restaurants (200 rows):
+  restaurant_id | restaurant_name | cuisine | city | avg_rating
+
+─────────────────────────────────────────────────────────────────
+KEY METRICS (for validation after refresh)
+─────────────────────────────────────────────────────────────────
+  Total Revenue   : ₹4,49,56,472.56
+  Total Orders    : 50,000
+  Delivered       : 29,837 (59.7%)
+  Cancelled       : 10,095 (20.2%)
+  Refunded        : 10,068 (20.1%)
+  Top City        : Chennai (₹72.7L)
+  Top Restaurant  : Barbeque Nation (₹45.4L)
+  Date Range      : Jan 2024 – Apr 2026

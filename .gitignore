@@ -1,0 +1,26 @@
+# Extracted Power BI files
+pbix_extracted/
+
+# Power BI temporary and backup files
+*.pbit.bak
+*.pbix.bak
+*.pbids
+
+# Excel temporary files
+~$*.xlsx
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Environment and secrets
+.env
+.venv/
+venv/
+
+# Editor configuration
+.vscode/
+
+# System files
+.DS_Store
+Thumbs.db

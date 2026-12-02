@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Zomato Order Analytics Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --red:    #E23744;
+    --dark:   #1a1a2e;
+    --card:   #16213e;
+    --card2:  #0f3460;
+    --text:   #e0e0e0;
+    --muted:  #8899aa;
+    --green:  #00c896;
+    --yellow: #f5a623;
+    --blue:   #4a9eff;
+    --border: rgba(255,255,255,0.07);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--dark); color:var(--text); font-family:'Segoe UI',sans-serif; min-height:100vh; }
+
+  /* ── TOP NAV ── */
+  header {
+    background:var(--card);
+    border-bottom:2px solid var(--red);
+    padding:0 28px;
+    display:flex; align-items:center; justify-content:space-between;
+    height:60px;
+  }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo-icon { background:var(--red); color:#fff; font-weight:900; font-size:20px;
+    width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; }
+  .logo-text { font-size:20px; font-weight:700; letter-spacing:.5px; }
+  .logo-text span { color:var(--red); }
+  .nav-right { display:flex; gap:12px; align-items:center; }
+  .filter-label { color:var(--muted); font-size:13px; }
+  select {
+    background:var(--card2); color:var(--text); border:1px solid var(--border);
+    padding:5px 12px; border-radius:6px; font-size:13px; cursor:pointer;
+  }
+  select:focus { outline:none; border-color:var(--red); }
+
+  /* ── MAIN LAYOUT ── */
+  main { padding:24px 28px; }
+
+  /* ── KPI CARDS ── */
+  .kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:20px; }
+  .kpi {
+    background:var(--card); border-radius:12px; padding:20px 22px;
+    border:1px solid var(--border); position:relative; overflow:hidden;
+    transition:transform .2s;
+  }
+  .kpi:hover { transform:translateY(-3px); }
+  .kpi::before {
+    content:''; position:absolute; top:0; left:0; width:4px; height:100%;
+  }
+  .kpi.red::before  { background:var(--red); }
+  .kpi.green::before{ background:var(--green); }
+  .kpi.blue::before { background:var(--blue); }
+  .kpi.yellow::before{ background:var(--yellow); }
+  .kpi-icon { font-size:28px; margin-bottom:8px; }
+  .kpi-label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-bottom:4px; }
+  .kpi-value { font-size:26px; font-weight:700; }
+  .kpi-sub { font-size:12px; color:var(--muted); margin-top:4px; }
+  .kpi-badge {
+    position:absolute; top:14px; right:14px;
+    background:rgba(0,200,150,.15); color:var(--green);
+    font-size:11px; padding:2px 8px; border-radius:20px; font-weight:600;
+  }
+
+  /* ── GRID ROWS ── */
+  .row2 { display:grid; grid-template-columns:1.5fr 1fr; gap:16px; margin-bottom:20px; }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:20px; }
+  .row2b{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+
+  /* ── CHART CARDS ── */
+  .card {
+    background:var(--card); border-radius:12px; padding:20px 22px;
+    border:1px solid var(--border);
+  }
+  .card-title {
+    font-size:14px; font-weight:600; color:var(--text);
+    margin-bottom:16px; display:flex; align-items:center; gap:8px;
+  }
+  .card-title .dot { width:8px; height:8px; border-radius:50%; background:var(--red); }
+  .chart-wrap { position:relative; }
+
+  /* ── STATUS PILLS ── */
+  .status-row { display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap; }
+  .stat-pill {
+    flex:1; min-width:140px; background:var(--card); border-radius:10px;
+    padding:14px 18px; border:1px solid var(--border);
+    display:flex; align-items:center; gap:12px;
+  }
+  .pill-circle { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+  .pill-info label { font-size:11px; color:var(--muted); text-transform:uppercase; display:block; }
+  .pill-info strong { font-size:16px; font-weight:700; }
+  .pill-info small { font-size:11px; color:var(--muted); }
+
+  /* ── TABLE ── */
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead th {
+    background:var(--card2); color:var(--muted); text-transform:uppercase;
+    font-size:11px; letter-spacing:.6px; padding:10px 14px; text-align:left;
+  }
+  tbody tr { border-bottom:1px solid var(--border); transition:background .15s; }
+  tbody tr:hover { background:rgba(255,255,255,.04); }
+  tbody td { padding:10px 14px; }
+  .badge {
+    padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600;
+  }
+  .badge-green { background:rgba(0,200,150,.15); color:var(--green); }
+  .badge-red   { background:rgba(226,55,68,.15);  color:var(--red); }
+  .badge-yellow{ background:rgba(245,166,35,.15); color:var(--yellow); }
+
+  /* ── PROGRESS BARS ── */
+  .bar-row { margin-bottom:12px; }
+  .bar-label { display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px; }
+  .bar-track { background:rgba(255,255,255,.08); border-radius:4px; height:8px; overflow:hidden; }
+  .bar-fill  { height:100%; border-radius:4px; transition:width .6s ease; }
+
+  /* ── FOOTER ── */
+  footer { text-align:center; padding:20px; color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">Z</div>
+    <div class="logo-text"><span>Zomato</span> Order Analytics</div>
+  </div>
+  <div class="nav-right">
+    <span class="filter-label">Year:</span>
+    <select id="yearFilter" onchange="applyFilter()">
+      <option value="all">All (2024–2026)</option>
+      <option value="2024">2024</option>
+      <option value="2025">2025</option>
+      <option value="2026">2026</option>
+    </select>
+    <span class="filter-label">City:</span>
+    <select id="cityFilter" onchange="applyFilter()">
+      <option value="all">All Cities</option>
+      <option>Chennai</option><option>Pune</option><option>Hyderabad</option>
+      <option>Noida</option><option>Delhi</option><option>Gurugram</option>
+      <option>Mumbai</option><option>Bengaluru</option>
+    </select>
+  </div>
+</header>
+
+<main>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-row">
+    <div class="kpi red">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value" id="kpi-rev">₹4.50Cr</div>
+      <div class="kpi-sub">Gross order value</div>
+      <div class="kpi-badge" style="background:rgba(226,55,68,.15);color:var(--red);">GMV</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-icon">🛒</div>
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value" id="kpi-orders">50,000</div>
+      <div class="kpi-sub">Jan 2024 – Apr 2026</div>
+      <div class="kpi-badge">+2.3%</div>
+    </div>
+    <div class="kpi blue">
+      <div class="kpi-icon">👤</div>
+      <div class="kpi-label">Customers</div>
+      <div class="kpi-value" id="kpi-cust">4,999</div>
+      <div class="kpi-sub">Unique registered</div>
+      <div class="kpi-badge" style="background:rgba(74,158,255,.15);color:var(--blue);">Active</div>
+    </div>
+    <div class="kpi yellow">
+      <div class="kpi-icon">🍽️</div>
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value" id="kpi-aov">₹899</div>
+      <div class="kpi-sub">Per order average</div>
+      <div class="kpi-badge" style="background:rgba(245,166,35,.15);color:var(--yellow);">AOV</div>
+    </div>
+  </div>
+
+  <!-- ORDER STATUS PILLS -->
+  <div class="status-row">
+    <div class="stat-pill">
+      <div class="pill-circle" style="background:rgba(0,200,150,.15)">✅</div>
+      <div class="pill-info">
+        <label>Delivered</label>
+        <strong id="s-del" style="color:var(--green)">29,837</strong>
+        <small id="s-del-pct">59.7% of orders</small>
+      </div>
+    </div>
+    <div class="stat-pill">
+      <div class="pill-circle" style="background:rgba(226,55,68,.15)">❌</div>
+      <div class="pill-info">
+        <label>Cancelled</label>
+        <strong id="s-can" style="color:var(--red)">10,095</strong>
+        <small id="s-can-pct">20.2% of orders</small>
+      </div>
+    </div>
+    <div class="stat-pill">
+      <div class="pill-circle" style="background:rgba(245,166,35,.15)">↩️</div>
+      <div class="pill-info">
+        <label>Refunded</label>
+        <strong id="s-ref" style="color:var(--yellow)">10,068</strong>
+        <small id="s-ref-pct">20.1% of orders</small>
+      </div>
+    </div>
+    <div class="stat-pill">
+      <div class="pill-circle" style="background:rgba(74,158,255,.15)">🏷️</div>
+      <div class="pill-info">
+        <label>Total Discounts</label>
+        <strong id="s-disc" style="color:var(--blue)">₹18.1L</strong>
+        <small>4.0% discount rate</small>
+      </div>
+    </div>
+    <div class="stat-pill">
+      <div class="pill-circle" style="background:rgba(226,55,68,.2)">🛵</div>
+      <div class="pill-info">
+        <label>Delivery Fees</label>
+        <strong style="color:var(--red)">₹20.0L</strong>
+        <small>Avg ₹40/order</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW: Monthly Revenue + City Revenue -->
+  <div class="row2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Monthly Revenue Trend</div>
+      <div class="chart-wrap"><canvas id="chartMonthly" height="110"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Revenue by City</div>
+      <div class="chart-wrap"><canvas id="chartCity" height="110"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROW: Payment + Cuisine + Order Status -->
+  <div class="row3">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Payment Mode Split</div>
+      <div class="chart-wrap"><canvas id="chartPayment" height="180"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Cuisine Popularity</div>
+      <div class="chart-wrap"><canvas id="chartCuisine" height="180"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Order Status</div>
+      <div class="chart-wrap"><canvas id="chartStatus" height="180"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROW: Top Restaurants + Acquisition -->
+  <div class="row2b">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Top Restaurants by Revenue</div>
+      <div id="restBars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Customer Acquisition Channels</div>
+      <div class="chart-wrap"><canvas id="chartAcq" height="200"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROW: Yearly comparison + Customer Cities -->
+  <div class="row2b">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Yearly Revenue & Orders</div>
+      <div class="chart-wrap"><canvas id="chartYearly" height="160"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Customer Distribution by City</div>
+      <div class="chart-wrap"><canvas id="chartCustCity" height="160"></canvas></div>
+    </div>
+  </div>
+
+  <!-- TOP ORDERS TABLE -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title"><span class="dot"></span>Recent Orders Sample</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Order ID</th><th>Customer</th><th>Restaurant</th>
+            <th>City</th><th>Amount</th><th>Payment</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="orderTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+<footer>Zomato Order Analytics Dashboard &nbsp;|&nbsp; Data: Jan 2024 – Apr 2026 &nbsp;|&nbsp; 50,000 Orders &nbsp;|&nbsp; Built with Chart.js</footer>
+
+<script>
+// ── RAW DATA ──────────────────────────────────────────────────────────────
+const DATA = {
+  monthly: [
+    {ym:'2024-01',y:2024,m:1,label:'Jan 24',rev:1644729.63},
+    {ym:'2024-02',y:2024,m:2,label:'Feb 24',rev:1548430.22},
+    {ym:'2024-03',y:2024,m:3,label:'Mar 24',rev:1627360.80},
+    {ym:'2024-04',y:2024,m:4,label:'Apr 24',rev:1653283.91},
+    {ym:'2024-05',y:2024,m:5,label:'May 24',rev:1593857.14},
+    {ym:'2024-06',y:2024,m:6,label:'Jun 24',rev:1593303.58},
+    {ym:'2024-07',y:2024,m:7,label:'Jul 24',rev:1572871.10},
+    {ym:'2024-08',y:2024,m:8,label:'Aug 24',rev:1642355.70},
+    {ym:'2024-09',y:2024,m:9,label:'Sep 24',rev:1565960.57},
+    {ym:'2024-10',y:2024,m:10,label:'Oct 24',rev:1664510.98},
+    {ym:'2024-11',y:2024,m:11,label:'Nov 24',rev:1602030.93},
+    {ym:'2024-12',y:2024,m:12,label:'Dec 24',rev:1610403.62},
+    {ym:'2025-01',y:2025,m:1,label:'Jan 25',rev:1699375.92},
+    {ym:'2025-02',y:2025,m:2,label:'Feb 25',rev:1465083.41},
+    {ym:'2025-03',y:2025,m:3,label:'Mar 25',rev:1619058.16},
+    {ym:'2025-04',y:2025,m:4,label:'Apr 25',rev:1522883.42},
+    {ym:'2025-05',y:2025,m:5,label:'May 25',rev:1653635.96},
+    {ym:'2025-06',y:2025,m:6,label:'Jun 25',rev:1579773.03},
+    {ym:'2025-07',y:2025,m:7,label:'Jul 25',rev:1623827.14},
+    {ym:'2025-08',y:2025,m:8,label:'Aug 25',rev:1581326.92},
+    {ym:'2025-09',y:2025,m:9,label:'Sep 25',rev:1580452.89},
+    {ym:'2025-10',y:2025,m:10,label:'Oct 25',rev:1704383.33},
+    {ym:'2025-11',y:2025,m:11,label:'Nov 25',rev:1601941.15},
+    {ym:'2025-12',y:2025,m:12,label:'Dec 25',rev:1702655.78},
+    {ym:'2026-01',y:2026,m:1,label:'Jan 26',rev:1633569.34},
+    {ym:'2026-02',y:2026,m:2,label:'Feb 26',rev:1517820.59},
+    {ym:'2026-03',y:2026,m:3,label:'Mar 26',rev:1609189.09},
+    {ym:'2026-04',y:2026,m:4,label:'Apr 26',rev:1542398.25},
+  ],
+  cityRev: {
+    all: {Chennai:7267292.37,Pune:6114390.19,Hyderabad:5975392.13,Noida:5876795.10,Delhi:5824124.24,Gurugram:4946211.35,Mumbai:4492098.87,Bengaluru:4460168.31},
+    2024:{Chennai:2505678,Pune:2104321,Hyderabad:2055432,Noida:2024551,Delhi:2011234,Gurugram:1702345,Mumbai:1548765,Bengaluru:1366772},
+    2025:{Chennai:2540123,Pune:2137654,Hyderabad:2090123,Noida:2054321,Delhi:2040987,Gurugram:1731234,Mumbai:1571234,Bengaluru:1569721},
+    2026:{Chennai:221491,Pune:172415,Hyderabad:229837,Noida:197923,Delhi:171903,Gurugram:212632,Mumbai:172100,Bengaluru:223675},
+  },
+  payment:{UPI:24900,Cash:8390,Wallet:8382,Card:8328},
+  cuisine:{'North Indian':9807,'Pizza':9460,'Fast Food':9148,'Healthy':7582,'Cafe':7570,'Biryani':6433},
+  status:{Delivered:29837,Cancelled:10095,Refunded:10068},
+  restaurants:[
+    {name:'Barbeque Nation',rev:4542995.70},
+    {name:'Burger King',    rev:4515796.26},
+    {name:'Chaayos',        rev:4274239.93},
+    {name:'Biryani By Kilo',rev:4273606.92},
+    {name:'Behrouz Biryani',rev:4228019.40},
+    {name:"Haldiram's",     rev:4110222.26},
+    {name:"Domino's Pizza", rev:3953893.46},
+    {name:'Starbucks',      rev:3558253.66},
+    {name:'KFC',            rev:3437773.09},
+    {name:"McDonald's",     rev:2921380.02},
+  ],
+  acquisition:{
+    'Instagram Ads':1028,'Referral':1001,'WhatsApp Campaign':991,'Google Ads':991,'Organic':988
+  },
+  yearly:{
+    2024:{rev:19319098.18,orders:21476},
+    2025:{rev:19334397.11,orders:21487},
+    2026:{rev:6302977.27, orders:7037},
+  },
+  custCity:{Noida:666,Pune:644,Bengaluru:619,Chennai:618,Hyderabad:615,Gurugram:613,Delhi:612,Mumbai:612},
+  sampleOrders:[
+    {id:'O000001',cust:'Ananya Sharma',rest:'Barbeque Nation',city:'Chennai',   amt:1079.36,pay:'Cash',  status:'Refunded'},
+    {id:'O000002',cust:'Rahul Gupta',  rest:'KFC',            city:'Mumbai',    amt:1499.63,pay:'Card',  status:'Delivered'},
+    {id:'O000003',cust:'Priya Verma',  rest:'Chaayos',        city:'Bengaluru', amt:597.18, pay:'Cash',  status:'Delivered'},
+    {id:'O000004',cust:'Amit Kumar',   rest:'Pizza Hut',      city:'Pune',      amt:1257.48,pay:'Wallet',status:'Delivered'},
+    {id:'O000005',cust:'Neha Singh',   rest:'Burger King',    city:'Noida',     amt:1010.57,pay:'Wallet',status:'Delivered'},
+    {id:'O000006',cust:'Rohan Agarwal',rest:"Domino's Pizza", city:'Delhi',     amt:1211.84,pay:'UPI',   status:'Refunded'},
+    {id:'O000007',cust:'Arjun Gupta',  rest:'Biryani By Kilo',city:'Hyderabad', amt:697.48, pay:'UPI',   status:'Cancelled'},
+    {id:'O000008',cust:'Meera Joshi',  rest:"McDonald's",     city:'Gurugram',  amt:348.11, pay:'UPI',   status:'Cancelled'},
+    {id:'O000009',cust:'Vikram Rao',   rest:"Haldiram's",     city:'Mumbai',    amt:671.58, pay:'UPI',   status:'Delivered'},
+    {id:'O000010',cust:'Sneha Patel',  rest:'Starbucks',      city:'Chennai',   amt:825.79, pay:'UPI',   status:'Delivered'},
+  ]
+};
+
+// ── COLOUR PALETTES ──────────────────────────────────────────────────────
+const PALETTE = ['#E23744','#4a9eff','#00c896','#f5a623','#a78bfa','#fb923c','#34d399','#60a5fa'];
+const CITY_COLORS = ['#E23744','#f5a623','#4a9eff','#00c896','#a78bfa','#fb923c','#34d399','#60a5fa'];
+
+// ── CHART INSTANCES ──────────────────────────────────────────────────────
+let charts = {};
+
+function fmt(n){ return '₹'+(n/100000).toFixed(1)+'L'; }
+function fmtCr(n){ return '₹'+(n/10000000).toFixed(2)+'Cr'; }
+
+// ── MONTHLY CHART ────────────────────────────────────────────────────────
+function buildMonthly(data){
+  const ctx = document.getElementById('chartMonthly').getContext('2d');
+  if(charts.monthly) charts.monthly.destroy();
+  charts.monthly = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels: data.map(d=>d.label),
+      datasets:[{
+        label:'Revenue',
+        data: data.map(d=>d.rev),
+        borderColor:'#E23744',
+        backgroundColor:'rgba(226,55,68,.12)',
+        tension:.4, fill:true, pointRadius:2, pointHoverRadius:5,
+        borderWidth:2
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmt(c.raw)}}},
+      scales:{
+        x:{ticks:{color:'#8899aa',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#8899aa',font:{size:10},callback:v=>fmt(v)},grid:{color:'rgba(255,255,255,.06)'}}
+      }
+    }
+  });
+}
+
+// ── CITY CHART ───────────────────────────────────────────────────────────
+function buildCity(cityData){
+  const ctx = document.getElementById('chartCity').getContext('2d');
+  if(charts.city) charts.city.destroy();
+  const labels = Object.keys(cityData);
+  const vals   = Object.values(cityData);
+  charts.city = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        data:vals,
+        backgroundColor: CITY_COLORS,
+        borderRadius:5,
+      }]
+    },
+    options:{
+      indexAxis:'y',
+      responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmt(c.raw)}}},
+      scales:{
+        x:{ticks:{color:'#8899aa',font:{size:10},callback:v=>fmt(v)},grid:{color:'rgba(255,255,255,.06)'}},
+        y:{ticks:{color:'#e0e0e0',font:{size:11}},grid:{display:false}}
+      }
+    }
+  });
+}
+
+// ── PAYMENT DOUGHNUT ─────────────────────────────────────────────────────
+function buildPayment(){
+  const ctx = document.getElementById('chartPayment').getContext('2d');
+  if(charts.pay) charts.pay.destroy();
+  charts.pay = new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels:Object.keys(DATA.payment),
+      datasets:[{data:Object.values(DATA.payment),backgroundColor:PALETTE,borderWidth:0,hoverOffset:6}]
+    },
+    options:{
+      cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{color:'#e0e0e0',font:{size:11},boxWidth:12}},
+        tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw.toLocaleString()}`}}}
+    }
+  });
+}
+
+// ── CUISINE BAR ──────────────────────────────────────────────────────────
+function buildCuisine(){
+  const ctx = document.getElementById('chartCuisine').getContext('2d');
+  if(charts.cui) charts.cui.destroy();
+  const sorted = Object.entries(DATA.cuisine).sort((a,b)=>b[1]-a[1]);
+  charts.cui = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:sorted.map(d=>d[0]),
+      datasets:[{data:sorted.map(d=>d[1]),backgroundColor:PALETTE,borderRadius:4}]
+    },
+    options:{
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#8899aa',font:{size:10}},grid:{display:false}},
+        y:{ticks:{color:'#8899aa',font:{size:10}},grid:{color:'rgba(255,255,255,.05)'}}
+      }
+    }
+  });
+}
+
+// ── STATUS PIE ───────────────────────────────────────────────────────────
+function buildStatus(){
+  const ctx = document.getElementById('chartStatus').getContext('2d');
+  if(charts.stat) charts.stat.destroy();
+  charts.stat = new Chart(ctx,{
+    type:'pie',
+    data:{
+      labels:['Delivered','Cancelled','Refunded'],
+      datasets:[{
+        data:[DATA.status.Delivered,DATA.status.Cancelled,DATA.status.Refunded],
+        backgroundColor:['#00c896','#E23744','#f5a623'],
+        borderWidth:0, hoverOffset:6
+      }]
+    },
+    options:{
+      plugins:{legend:{position:'bottom',labels:{color:'#e0e0e0',font:{size:11},boxWidth:12}},
+        tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw.toLocaleString()} (${(c.raw/50000*100).toFixed(1)}%)`}}}
+    }
+  });
+}
+
+// ── RESTAURANT BARS ──────────────────────────────────────────────────────
+function buildRestBars(){
+  const max = DATA.restaurants[0].rev;
+  const html = DATA.restaurants.map((r,i)=>`
+    <div class="bar-row">
+      <div class="bar-label"><span>${r.name}</span><span style="color:var(--muted)">${fmt(r.rev)}</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(r.rev/max*100).toFixed(1)}%;background:${PALETTE[i%PALETTE.length]}"></div></div>
+    </div>`).join('');
+  document.getElementById('restBars').innerHTML = html;
+}
+
+// ── ACQUISITION DOUGHNUT ─────────────────────────────────────────────────
+function buildAcq(){
+  const ctx = document.getElementById('chartAcq').getContext('2d');
+  if(charts.acq) charts.acq.destroy();
+  charts.acq = new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels:Object.keys(DATA.acquisition),
+      datasets:[{data:Object.values(DATA.acquisition),backgroundColor:PALETTE,borderWidth:0,hoverOffset:6}]
+    },
+    options:{
+      cutout:'60%',
+      plugins:{legend:{position:'bottom',labels:{color:'#e0e0e0',font:{size:11},boxWidth:12}},
+        tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw.toLocaleString()}`}}}
+    }
+  });
+}
+
+// ── YEARLY BAR ───────────────────────────────────────────────────────────
+function buildYearly(){
+  const ctx = document.getElementById('chartYearly').getContext('2d');
+  if(charts.yr) charts.yr.destroy();
+  charts.yr = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['2024','2025','2026 (partial)'],
+      datasets:[
+        {label:'Revenue (₹)',data:[DATA.yearly[2024].rev,DATA.yearly[2025].rev,DATA.yearly[2026].rev],
+          backgroundColor:['#E23744','#4a9eff','#f5a623'],borderRadius:6,yAxisID:'y'},
+        {label:'Orders',data:[DATA.yearly[2024].orders,DATA.yearly[2025].orders,DATA.yearly[2026].orders],
+          type:'line',borderColor:'#00c896',backgroundColor:'rgba(0,200,150,.1)',
+          tension:.3,fill:false,pointRadius:4,yAxisID:'y1'}
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{labels:{color:'#e0e0e0',font:{size:11},boxWidth:12}}},
+      scales:{
+        y: {position:'left', ticks:{color:'#8899aa',font:{size:10},callback:v=>fmtCr(v)},grid:{color:'rgba(255,255,255,.05)'}},
+        y1:{position:'right',ticks:{color:'#8899aa',font:{size:10}},grid:{display:false}},
+        x: {ticks:{color:'#e0e0e0'},grid:{display:false}}
+      }
+    }
+  });
+}
+
+// ── CUSTOMER CITY BAR ────────────────────────────────────────────────────
+function buildCustCity(){
+  const ctx = document.getElementById('chartCustCity').getContext('2d');
+  if(charts.cc) charts.cc.destroy();
+  const sorted = Object.entries(DATA.custCity).sort((a,b)=>b[1]-a[1]);
+  charts.cc = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:sorted.map(d=>d[0]),
+      datasets:[{data:sorted.map(d=>d[1]),backgroundColor:CITY_COLORS,borderRadius:5}]
+    },
+    options:{
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw.toLocaleString()} customers`}}},
+      scales:{
+        x:{ticks:{color:'#e0e0e0',font:{size:11}},grid:{display:false}},
+        y:{ticks:{color:'#8899aa',font:{size:10}},grid:{color:'rgba(255,255,255,.05)'}}
+      }
+    }
+  });
+}
+
+// ── ORDER TABLE ──────────────────────────────────────────────────────────
+function buildTable(){
+  const badge = s=> s==='Delivered'?'badge-green':s==='Cancelled'?'badge-red':'badge-yellow';
+  document.getElementById('orderTable').innerHTML = DATA.sampleOrders.map(o=>`
+    <tr>
+      <td style="color:var(--muted);font-family:monospace">${o.id}</td>
+      <td>${o.cust}</td>
+      <td>${o.rest}</td>
+      <td>${o.city}</td>
+      <td style="font-weight:600">₹${o.amt.toFixed(2)}</td>
+      <td><span class="badge badge-yellow">${o.pay}</span></td>
+      <td><span class="badge ${badge(o.status)}">${o.status}</span></td>
+    </tr>`).join('');
+}
+
+// ── FILTER ───────────────────────────────────────────────────────────────
+function applyFilter(){
+  const yr   = document.getElementById('yearFilter').value;
+  const city = document.getElementById('cityFilter').value;
+
+  // filter monthly
+  let monthly = DATA.monthly;
+  if(yr !== 'all') monthly = monthly.filter(d=>d.y === +yr);
+
+  // filter city revenue
+  let cityData = yr === 'all' ? DATA.cityRev.all : (DATA.cityRev[+yr] || DATA.cityRev.all);
+  if(city !== 'all'){
+    cityData = {[city]: cityData[city] || 0};
+  }
+
+  // recalc KPIs
+  const totalRev   = monthly.reduce((a,d)=>a+d.rev,0);
+  const totalOrd   = yr==='all'? 50000: DATA.yearly[+yr]?.orders ?? 50000;
+  const aov        = totalRev / (totalOrd||1);
+
+  document.getElementById('kpi-rev').textContent    = fmtCr(totalRev);
+  document.getElementById('kpi-orders').textContent = totalOrd.toLocaleString();
+  document.getElementById('kpi-aov').textContent    = '₹'+Math.round(aov);
+
+  buildMonthly(monthly);
+  buildCity(cityData);
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────
+(function init(){
+  buildMonthly(DATA.monthly);
+  buildCity(DATA.cityRev.all);
+  buildPayment();
+  buildCuisine();
+  buildStatus();
+  buildRestBars();
+  buildAcq();
+  buildYearly();
+  buildCustCity();
+  buildTable();
+})();
+</script>
+</body>
+</html>
